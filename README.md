@@ -2,6 +2,8 @@
 
 > 专为追求纯粹、沉浸式英语学习者打造的手机与电脑端极简「读文章 + 磨耳朵 + 生词本」闭环工具。
 
+底部导航提供「阅读」「听力」和「生词本」。从生词本打开「形近词」，也可以从文章和听力的点词卡进入。右上角齿轮打开设置。
+
 ---
 
 ## ✨ 核心特色功能
@@ -21,6 +23,7 @@
 - 考试范围内的拓展词使用 [KyleBing/english-vocabulary](https://github.com/KyleBing/english-vocabulary/tree/731240a848dca14e2cf17510f384312b788863c1/full_line_jsonl/simple) 的学习词表，提取单词词头、统一小写并去重。[BSD 3-Clause 许可](wordlists/LICENSE)
 
 ### 3. 🎧 极简精听与磨耳朵（听听力）
+- 从听力首页的「继续播放」接着上次的位置听。
 - **支持本地音频与文本智能朗读**：
   - 本地音频存入浏览器底层 **IndexedDB** 数据库，持久保存不消耗流量。
   - 支持纯文本 **TTS 智能朗读** 模式，无需音频亦可自动发音。
@@ -46,10 +49,10 @@
 - **标记来源与上下文原句**：每张生词卡片标明来自哪篇文章、哪篇听力或哪组形近词，保留原句语境，点击来源标签瞬间跳回原文对应位置！
 - **支持检索、掌握标记与文本一键导出**。
 
-### 6. 🎨 极致美学与 100% 隐私安全
+### 6. 🎨 外观与本地数据
 - **三套优雅护眼配色**：经典「暖阳纸」、清爽「极简白」与专注夜读「深邃夜」。
 - **字体与字号随心调**：优雅衬线体 (Serif) 与清晰无衬线体 (Sans) 自由切换，字号滑块无级调节。
-- **100% 本地隐私安全**：所有文章、音频、原文与生词完全保存在手机/电脑本地，支持一键导出完整 JSON 备份与迁移恢复。
+- **JSON 备份**可迁移文章、故事、课程信息、生词、形近词历史和设置。备份文件含已保存的 DeepSeek Key。每份本地音频保存在原设备，换设备导入后需在课程中重新选择文件。
 - **PWA 原生体验**：支持添加到 iOS Safari 或 Android 桌面主屏幕，全屏无地址栏运行，离线亦可使用。
 
 ---
@@ -62,3 +65,18 @@
 
 ## 💻 本地运行
 在本地文件夹中双击 `start.bat`（或在终端运行 `python serve.py`），即可在本地浏览器体验。
+
+应用入口是 `app.js`。阅读、听力、生词本、形近词和设置分别由 `src/` 中对应的模块维护。新增浏览器模块时，同时更新 `sw.js` 的预缓存清单。
+
+### 浏览器回归
+
+测试使用 Node.js、Playwright Core 和本机 Chrome。页面通过本地静态服务打开，AI 接口使用模拟响应。可以通过 `CHROME_BIN` 指定 Chrome 路径。
+
+```sh
+npm install --prefix /tmp/minimal-english-tests playwright-core
+APP_URL=http://127.0.0.1:8080/ NODE_PATH=/tmp/minimal-english-tests/node_modules node tests/browser.cjs
+
+mkdir -p /tmp/minimal-english-v6
+git archive 78b06a7 | tar -x -C /tmp/minimal-english-v6
+BASELINE_DIR=/tmp/minimal-english-v6 NODE_PATH=/tmp/minimal-english-tests/node_modules node tests/pwa-upgrade.cjs
+```

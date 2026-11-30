@@ -30,20 +30,6 @@
         <span class="brand-badge" id="brandBadge">0 篇</span>
       </div>
       <div class="header-actions">
-        <button class="btn-icon" id="btnQuickTheme" title="切换底色主题">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="5"></circle>
-            <line x1="12" y1="1" x2="12" y2="3"></line>
-            <line x1="12" y1="21" x2="12" y2="23"></line>
-            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-            <line x1="1" y1="12" x2="3" y2="12"></line>
-            <line x1="21" y1="12" x2="23" y2="12"></line>
-            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-          </svg>
-        </button>
-
         <!-- Dynamic Action Button depending on active tab -->
         <button class="btn-primary" id="btnNewArticle" title="存入新英文文章">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -63,6 +49,12 @@
 
         <button class="btn-secondary btn-sm" id="btnExportVocabText" style="display: none;" title="导出生词为文本">
           导出
+        </button>
+        <button type="button" class="btn-icon" id="btnOpenSettings" title="设置" aria-label="设置">
+          <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
         </button>
       </div>
     </header>
@@ -91,6 +83,11 @@
         <span class="section-count" id="lessonTotalCount">0 篇</span>
       </div>
 
+      <button type="button" class="continue-listening" id="btnContinueListening" hidden>
+        <span class="continue-label">继续播放</span>
+        <span id="continueLessonTitle"></span>
+      </button>
+
       <div class="library-toolbar">
         <input type="text" class="search-input" id="lessonSearchInput" placeholder="🔍 搜索听力标题、分类或原文...">
         <div class="filter-pills" id="lessonFilterPills">
@@ -109,9 +106,9 @@
     <!-- ==================== TAB 3: 形近词智记 (Similar Words) ==================== -->
     <main class="view-panel" id="viewSimilarWords">
       <div class="section-header">
-        <div>
+        <div class="subpage-title">
+          <button type="button" class="btn-secondary" id="btnBackFromSimilar" aria-label="返回上一页">‹ 返回</button>
           <h2 class="section-title">形近词智记</h2>
-          <span style="font-size: 12px; color: var(--text-muted);">DeepSeek AI 提炼字母微差 · 趣味故事串记</span>
         </div>
         <button class="btn-subtle btn-sm" id="btnRandomSimilarPreset">🎲 换一组</button>
       </div>
@@ -192,11 +189,15 @@
       </div>
 
       <div class="library-toolbar">
-        <input type="text" class="search-input" id="vocabSearchInput" placeholder="🔍 搜索生词或释义...">
+        <div class="toolbar-search-row">
+          <input type="search" class="search-input" id="vocabSearchInput" aria-label="搜索生词" placeholder="🔍 搜索生词或释义">
+          <button type="button" class="btn-secondary" id="btnOpenSimilar">🧩 形近词</button>
+        </div>
         <div class="filter-pills" id="vocabFilterPills">
           <button class="pill active" data-vfilter="all">全部</button>
           <button class="pill" data-vfilter="article">📖 来自阅读</button>
           <button class="pill" data-vfilter="lesson">🎧 来自听力</button>
+          <button class="pill" data-vfilter="similar">🧩 来自形近词</button>
           <button class="pill" data-vfilter="mastered">已掌握</button>
         </div>
       </div>
@@ -209,7 +210,10 @@
     <!-- ==================== TAB 4: 设置与数据 (Settings) ==================== -->
     <main class="view-panel" id="viewSettings">
       <div class="section-header">
-        <h2 class="section-title">偏好设置与数据</h2>
+        <div class="subpage-title">
+          <button type="button" class="btn-secondary" id="btnBackFromSettings" aria-label="关闭设置">‹ 返回</button>
+          <h2 class="section-title">偏好设置与数据</h2>
+        </div>
       </div>
 
       <!-- Theme & Typography -->
@@ -283,14 +287,14 @@
 
       <!-- Unified Backup & Restore -->
       <div class="settings-box">
-        <label class="form-label">本地数据与备份 (100% 隐私安全)</label>
+        <label class="form-label">数据与备份</label>
         <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.5; margin: 4px 0 12px 0;">
-          所有文章、听力音频 (IndexedDB) 与生词完全保存在你的手机与电脑本地。一键备份迁移换设备不丢失。
+          JSON 备份包含文章、故事、课程信息、生词、形近词历史和设置（含 DeepSeek Key）。音频文件保存在当前设备；换设备导入后需重新选择本地音频。
         </p>
         <div style="display: flex; gap: 8px;">
           <button class="btn-secondary" id="btnBackupExport" style="flex:1;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            导出完整备份
+            导出 JSON 备份
           </button>
           <button class="btn-secondary" id="btnBackupImportTrigger" style="flex:1;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
@@ -330,12 +334,6 @@
         <span>听力</span>
       </button>
 
-      <button class="nav-item" data-tab="viewSimilarWords">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path>
-        </svg>
-        <span>形近词</span>
-      </button>
 
       <button class="nav-item" data-tab="viewVocab">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -345,13 +343,6 @@
         <span>生词本</span>
       </button>
 
-      <button class="nav-item" data-tab="viewSettings">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-        <span>设置</span>
-      </button>
     </nav>
   </div>
 
@@ -778,6 +769,6 @@
     <div class="toast" id="toastMsg">已保存</div>
   </div>
 
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -167,6 +167,26 @@ input, button, textarea, select {
   font-weight: 700;
   font-size: 17px;
   letter-spacing: -0.3px;
+  min-width: 0;
+}
+#brandName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.brand-badge,
+.header-actions {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+#btnOpenSettings[hidden],
+#btnContinueListening[hidden] {
+  display: none;
+}
+@media (max-width: 355px) {
+  #brandBadge {
+    display: none;
+  }
 }
 
 .brand-badge {
@@ -622,16 +642,19 @@ input, button, textarea, select {
 }
 
 .vocab-source-tag {
+  border: 0;
   font-size: 11px;
   padding: 2px 7px;
   border-radius: 10px;
   background: var(--accent-light);
   color: var(--accent);
   font-weight: 600;
-  cursor: pointer;
   text-decoration: none;
 }
-.vocab-source-tag:hover {
+button.vocab-source-tag {
+  cursor: pointer;
+}
+button.vocab-source-tag:hover {
   text-decoration: underline;
 }
 
@@ -654,6 +677,7 @@ input, button, textarea, select {
 
 .vocab-footer-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
@@ -740,6 +764,49 @@ input, button, textarea, select {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.subpage-title,
+.toolbar-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.subpage-title button,
+.toolbar-search-row button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.toolbar-search-row .search-input {
+  min-width: 0;
+}
+.continue-listening {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--accent-light);
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+}
+.continue-label {
+  flex: none;
+  font-weight: 700;
+  color: var(--accent);
+}
+#continueLessonTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.subpage-open .reader-container,
+.subpage-open .listener-container {
+  visibility: hidden;
 }
 
 .nav-item {
