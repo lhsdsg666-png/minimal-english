@@ -1,7 +1,7 @@
 import { state } from './storage.js';
 import { escapeHtml, showToast, speakWord } from './ui.js';
 
-export function updateVocabBadges() {
+function updateVocabBadges() {
   const unmasteredCount = state.vocab.filter(v => !v.mastered).length;
   const badge = document.getElementById('vocabBadgeCount');
   if (badge) {
@@ -83,6 +83,7 @@ export function renderVocabList() {
           <button class="btn-subtle btn-sm btn-vocab-similar" data-word="${escapeHtml(v.word)}" title="查看形近词辨析与趣味串记">
             🧩 形近词
           </button>
+          <button class="btn-subtle btn-sm btn-vocab-story" data-word="${escapeHtml(v.word)}" title="用这个词生成故事">🍉 吃瓜背词</button>
           <button class="btn-subtle btn-sm btn-toggle-master" data-word="${escapeHtml(v.word)}">
             ${v.mastered ? '重学' : '✓ 标记掌握'}
           </button>
@@ -115,7 +116,7 @@ function exportVocabAsText() {
   showToast('生词本文本已导出！');
 }
 
-export function initVocabulary({ showSimilar, openSource }) {
+export function initVocabulary({ showSimilar, openSource, openStory }) {
   document.getElementById('btnExportVocabText')?.addEventListener('click', exportVocabAsText);
   document.getElementById('vocabSearchInput')?.addEventListener('input', renderVocabList);
   document.querySelectorAll('#vocabFilterPills .pill').forEach(pill => {
@@ -127,6 +128,11 @@ export function initVocabulary({ showSimilar, openSource }) {
   });
   // --- Vocab List Action Delegations ---
   document.getElementById('vocabListContainer')?.addEventListener('click', (e) => {
+    const storyButton = e.target.closest('.btn-vocab-story');
+    if (storyButton) {
+      openStory(storyButton.dataset.word);
+      return;
+    }
     // Jump to Similar Words from Vocab card
     if (e.target.closest('.btn-vocab-similar')) {
       const word = e.target.closest('.btn-vocab-similar').dataset.word;
@@ -161,8 +167,8 @@ export function initVocabulary({ showSimilar, openSource }) {
     }
 
     // Jump to source
-    if (e.target.closest('.vocab-source-tag')) {
-      const tag = e.target.closest('.vocab-source-tag');
+    if (e.target.closest('button.vocab-source-tag')) {
+      const tag = e.target.closest('button.vocab-source-tag');
       const sType = tag.dataset.sourceType;
       const sId = tag.dataset.sourceId;
       openSource(sType, sId);

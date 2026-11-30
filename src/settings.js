@@ -61,57 +61,26 @@ function exportUnifiedBackup() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `极简英文_完整备份_${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `极简英文_JSON备份_${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
   showToast('备份文件已下载！');
 }
 
-function importUnifiedBackup(file, onDataChanged) {
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const data = JSON.parse(e.target.result);
-      if (data.articles && Array.isArray(data.articles)) {
-        state.articles = data.articles;
-        state.saveArticles();
-      }
-      if (data.lessons && Array.isArray(data.lessons)) {
-        state.lessons = data.lessons;
-        state.saveLessons();
-      }
-      if (data.vocab && Array.isArray(data.vocab)) {
-        state.vocab = data.vocab;
-        state.saveVocab();
-      }
-      if (data.similarHistory && Array.isArray(data.similarHistory)) {
-        state.similarHistory = data.similarHistory;
-        state.saveSimilarHistory();
-      }
-      if (data.settings && typeof data.settings === 'object') {
-        state.settings = { ...state.settings, ...data.settings };
-        state.saveSettings();
-        applySettings();
-      }
-
-      onDataChanged();
-      showToast('数据备份恢复成功！');
-    } catch (err) {
-      showToast('备份文件格式有误，恢复失败');
-    }
-  };
-  reader.readAsText(file);
+async function importUnifiedBackup(file, onDataChanged) {
+  try {
+    state.restoreBackup(JSON.parse(await file.text()));
+  } catch (error) {
+    showToast(error.name === 'QuotaExceededError' ? '本地存储空间不足，备份恢复失败。' : '备份文件格式有误，恢复失败');
+    return;
+  }
+  applySettings();
+  document.getElementById('inputDeepseekKey').value = state.settings.deepseekKey || '';
+  onDataChanged();
+  showToast('数据备份恢复成功！');
 }
 
 export function initSettings(onDataChanged) {
-  // --- Quick Theme Cycle Button in Header ---
-  document.getElementById('btnQuickTheme')?.addEventListener('click', () => {
-    const themes = ['warm', 'light', 'dark'];
-    const curIdx = themes.indexOf(state.settings.theme);
-    state.settings.theme = themes[(curIdx + 1) % themes.length];
-    state.saveSettings();
-    applySettings();
-  });
 // --- Settings Events ---
   // Theme Panning
   document.querySelectorAll('.theme-pill').forEach(pill => {
@@ -221,12 +190,13 @@ export function initSettings(onDataChanged) {
   backupFileInput?.addEventListener('change', (e) => {
     const file = e.target.files[0];
     if (file) importUnifiedBackup(file, onDataChanged);
+    e.target.value = '';
   });
 
   // Reset Demos
   document.getElementById('btnResetDemos')?.addEventListener('click', () => {
-    if (confirm('确定要恢复官方示范素材吗？这将重新加载示例文章和听力课程。')) {
-      state.articles = [DEFAULT_ARTICLE];
+    if (confirm('恢复示范素材会替换当前文章和听力课程。确定继续吗？')) {
+      state.articles = [structuredClone(DEFAULT_ARTICLE)];
       state.lessons = JSON.parse(JSON.stringify(DEFAULT_LESSONS));
       state.saveArticles();
       state.saveLessons();

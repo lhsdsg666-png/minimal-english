@@ -9,10 +9,11 @@ const screenshots = process.env.SCREENSHOT_DIR;
 async function run(browser) {
   const context = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
   const page = await context.newPage();
+  page.setDefaultTimeout(10000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const articles = [
-    { id: 'test-article', title: '验收用文章', content: 'The evidence was clear. We could adapt.', translation: '证据很清楚。我们可以适应。' },
+    { id: 'test-article', title: '验收用文章', content: 'The evidence was clear. We could adapt.' },
     { id: 'test-story', title: '验收用吃瓜故事', content: 'They reveal the witness and the message.', translation: '他们公开了证人和消息。',
       story: { scope: '四级', words: [{ word: 'reveal', meaning: '揭露', anchor: '消息被公开', target: true }] } }
   ];
@@ -27,6 +28,8 @@ async function run(browser) {
     { word: 'adopt', sourceType: 'similar', sourceId: 'test-similar', contextSentence: 'We adopt a plan.' }
   ];
   const fixture = { articles, lessons, vocab, similarHistory: [similar], settings: { theme: 'light', deepseekKey: 'sk-fixture-only' } };
+  let finishTranslation;
+  let finishLookup;
   await page.addInitScript(fixture => {
     if (localStorage.getItem('test-fixture-installed')) return;
     for (const [key, value] of Object.entries({
@@ -41,6 +44,13 @@ async function run(browser) {
   await context.route('https://api.deepseek.com/chat/completions', async route => {
     const payload = route.request().postDataJSON();
     const text = payload.messages[0].content;
+    const respond = content => route.fulfill({ json: { choices: [{ message: { content } }] } });
+    if (text.includes('中英翻译大师')) {
+      await new Promise(resolve => { finishTranslation = resolve; });
+      return respond('这条延迟译文属于第一篇文章。').catch(() => {});
+    }
+    const lookup = payload.messages[1]?.content.match(/目标单词: "([^"]+)"/)?.[1];
+    if (lookup === 'adapt') await new Promise(resolve => { finishLookup = resolve; });
     const content = text.includes('虚构爆料故事') ? JSON.stringify({
       title: '谁偷换了演讲稿',
       paragraphs: [
@@ -51,14 +61,14 @@ async function run(browser) {
         word, meaning: '故事里的词义', anchor: '剧情线索'
       }))
     }) : text.includes('形近词') ? JSON.stringify(similar) : JSON.stringify({
-      phonetic: '/test/', contextMeaning: '语境释义', generalTranslation: '释义', definitions: []
+      phonetic: `/${lookup || 'test'}/`, contextMeaning: '语境释义', generalTranslation: '释义', definitions: []
     });
     if (text.includes('虚构爆料故事')) {
       const result = JSON.parse(content);
       result.paragraphs[1].en += ' The note said ' + result.words.slice(3).map(card => card.word).join(', ') + '.';
-      return route.fulfill({ json: { choices: [{ message: { content: JSON.stringify(result) } }] } });
+      return respond(JSON.stringify(result));
     }
-    return route.fulfill({ json: { choices: [{ message: { content } }] } });
+    return respond(content);
   });
 
   await page.goto(url);
@@ -77,7 +87,9 @@ async function run(browser) {
       };
     });
   });
-  if (screenshots) await page.screenshot({ path: path.join(screenshots, baseline ? 'before.png' : 'after.png') });
+  if (screenshots) await page.screenshot({
+    path: path.join(screenshots, baseline ? 'before.png' : 'after.png'), animations: 'disabled'
+  });
 
   const tab = name => page.locator(`.nav-item[data-tab="${name}"]`);
   const readTitle = () => page.locator('#readerArticleTitle').textContent();
@@ -89,6 +101,40 @@ async function run(browser) {
   await page.locator('#readerStoryReview summary').click();
   assert(await page.getByText('消息被公开', { exact: true }).isVisible());
   await page.locator('#btnReaderBack').click();
+  if (!baseline) {
+    await page.getByText('验收用文章', { exact: true }).click();
+    const translationRequest = page.waitForRequest(request => request.postData()?.includes('中英翻译大师'));
+    await page.locator('#btnToggleTranslate').click();
+    await translationRequest;
+    await page.locator('#btnReaderBack').click();
+    await page.getByText('验收用吃瓜故事', { exact: true }).click();
+    await page.locator('#btnToggleTranslate').click();
+    finishTranslation();
+    assert(await page.getByText('他们公开了证人和消息。', { exact: true }).isVisible());
+    assert.equal(await readTitle(), '验收用吃瓜故事');
+    await page.locator('#readerContentArea [data-word="reveal"]').click();
+    await page.locator('#btnInspectSimilar').click();
+    await page.locator('#viewSimilarWords.active').waitFor();
+    assert.equal(await page.locator('#inputSimilarTarget').inputValue(), 'reveal');
+    await page.locator('#btnBackFromSimilar').click();
+    assert(await page.getByText('他们公开了证人和消息。', { exact: true }).isVisible());
+    await page.locator('#btnReaderBack').click();
+
+    await page.getByText('验收用文章', { exact: true }).click();
+    const lookupRequest = page.waitForRequest(request => request.postData()?.includes('adapt'));
+    await page.locator('#readerContentArea [data-word="adapt"]').click();
+    await lookupRequest;
+    await page.locator('#sheetBackdrop').click({ position: { x: 8, y: 8 } });
+    await page.locator('#readerContentArea [data-word="evidence"]').click();
+    await page.waitForFunction(() => document.getElementById('sheetPhonetic').textContent === '/evidence/');
+    const lookupResponse = page.waitForResponse(response => response.request().postData()?.includes('目标单词') &&
+      JSON.parse(response.request().postData()).messages[1].content.includes('"adapt"'));
+    finishLookup();
+    await lookupResponse;
+    assert.equal(await page.locator('#sheetPhonetic').textContent(), '/evidence/');
+    await page.locator('#sheetBackdrop').click({ position: { x: 8, y: 8 } });
+    await page.locator('#btnReaderBack').click();
+  }
   await page.locator('#btnOpenStory').click();
   await page.locator('#storyWords').fill('evidence, suspect, reveal');
   await page.locator('#btnGenerateStory').click();
@@ -144,6 +190,12 @@ async function run(browser) {
     similarHistory: JSON.parse(localStorage.minimal_similar_history)
   })), { articles, lessons, vocab, similarHistory: [similar] });
   if (!baseline) {
+    await page.locator('#backupFileInput').setInputFiles({
+      name: 'invalid.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ version: 2, articles: [], vocab: [{}] }))
+    });
+    await page.getByText('备份文件格式有误，恢复失败', { exact: true }).waitFor();
+    assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.minimal_articles)), articles);
     await page.locator('#btnBackFromSettings').click();
     assert(await page.locator('#viewLessons.active').isVisible());
     assert.equal(await page.locator('.nav-item').count(), 3);

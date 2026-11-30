@@ -51,7 +51,7 @@ export function renderArticleList() {
     const snippet = art.content.replace(/\s+/g, ' ').slice(0, 110) + '...';
 
     return `
-      <div class="article-card" data-article-id="${art.id}">
+      <div class="article-card" data-article-id="${escapeHtml(art.id)}">
         <div class="article-card-header">
           <h3 class="article-card-title">${escapeHtml(art.title)}</h3>
           <span class="badge-tag">${totalWords} 词</span>
@@ -76,7 +76,7 @@ export function openReader(articleId) {
   if (currentArticleId !== articleId) {
     translationRequest?.abort();
     translationRequest = null;
-    container.querySelector('.reader-body').scrollTop = 0;
+    container.scrollTop = 0;
   }
   currentArticleId = articleId;
   const titleEl = document.getElementById('readerArticleTitle');

@@ -17,6 +17,17 @@ const player = {
 
 let nativeAudio = null;
 let audioLoadVersion = 0;
+let resumeRequest = null;
+
+function rememberPlayback() {
+  if (player.currentLessonId && Number.isFinite(nativeAudio?.currentTime) && nativeAudio.currentTime > 0) {
+    state.saveListeningPosition(player.currentLessonId, nativeAudio.currentTime);
+  }
+}
+
+function playAudio() {
+  if (nativeAudio?.hasAttribute('src')) nativeAudio.play().catch(() => {});
+}
 
 function updateListeningHighlights() {
   if (!player.currentLessonId) return;
@@ -27,6 +38,9 @@ function updateListeningHighlights() {
 }
 
 export function pauseListener() {
+  resumeRequest?.abort();
+  resumeRequest = null;
+  rememberPlayback();
   clearTimeout(player.autoPauseTimeout);
   player.isPausedForRepeat = false;
   nativeAudio?.pause();
@@ -47,6 +61,12 @@ export function renderLessonList() {
   const countEl = document.getElementById('lessonTotalCount');
   const query = (document.getElementById('lessonSearchInput')?.value || '').toLowerCase().trim();
   const activePill = document.querySelector('#lessonFilterPills .pill.active')?.dataset.filter || 'all';
+  const position = state.listeningPosition;
+  const recentLesson = state.lessons.find(lesson => lesson.id === position?.lessonId);
+  document.getElementById('btnContinueListening').hidden = !recentLesson;
+  if (recentLesson) {
+    document.getElementById('continueLessonTitle').textContent = `${recentLesson.title} · ${formatTime(position.time)}`;
+  }
 
   let list = state.lessons;
 
@@ -84,7 +104,7 @@ export function renderLessonList() {
     const preview = lesson.sentences && lesson.sentences[0] ? lesson.sentences[0].text : '暂无原文预览';
 
     return `
-      <div class="lesson-card" data-lesson-id="${lesson.id}">
+      <div class="lesson-card" data-lesson-id="${escapeHtml(lesson.id)}">
         <div class="lesson-card-header">
           <span class="lesson-badge">${escapeHtml(lesson.category || '日常精听')}</span>
           <span class="lesson-meta-text">⏱ ${durStr} · ${sentenceCount} 句</span>
@@ -93,19 +113,21 @@ export function renderLessonList() {
         <p class="lesson-preview-box">${escapeHtml(preview)}</p>
         <div class="lesson-footer-row">
           <span>${lesson.audioSourceType === 'tts' ? '🗣️ 智能朗读' : '🎵 原生音频'}</span>
-          <span style="cursor:pointer;" class="btn-toggle-fav" data-fav-id="${lesson.id}">${lesson.favorite ? '❤️ 已收藏' : '🤍 收藏'}</span>
+          <span style="cursor:pointer;" class="btn-toggle-fav" data-fav-id="${escapeHtml(lesson.id)}">${lesson.favorite ? '❤️ 已收藏' : '🤍 收藏'}</span>
         </div>
       </div>
     `;
   }).join('');
 }
 
-export async function openListener(lessonId) {
+export async function openListener(lessonId, { resumeAt = 0, autoplay = false } = {}) {
   const lesson = state.lessons.find(l => l.id === lessonId);
   if (!lesson) return;
 
   const loadVersion = ++audioLoadVersion;
   unloadAudio();
+  const resume = autoplay ? new AbortController() : null;
+  resumeRequest = resume;
   player.currentLessonId = lessonId;
   const container = document.getElementById('listenerContainer');
   const titleEl = document.getElementById('listenerHeaderTitle');
@@ -174,6 +196,17 @@ export async function openListener(lessonId) {
   }
 
   nativeAudio.playbackRate = player.playbackRate;
+  if (resume && !resume.signal.aborted && nativeAudio.hasAttribute('src')) {
+    const continuePlayback = () => {
+      resumeRequest = null;
+      if (resumeAt < nativeAudio.duration - 0.25) nativeAudio.currentTime = resumeAt;
+      nativeAudio.play().catch(() => {
+        if (loadVersion === audioLoadVersion) showToast('轻点播放继续听力。');
+      });
+    };
+    if (nativeAudio.readyState >= 1) continuePlayback();
+    else nativeAudio.addEventListener('loadedmetadata', continuePlayback, { once: true, signal: resume.signal });
+  }
 }
 
 export function closeListener() {
@@ -414,7 +447,7 @@ function setupAudioListeners() {
       if (cur >= curSent.endTime - 0.15 && !player.isPausedForRepeat) {
         if (player.loopMode === 'single') {
           nativeAudio.currentTime = curSent.startTime;
-          nativeAudio.play();
+          playAudio();
         } else if (state.settings.autoPauseSec > 0) {
           player.isPausedForRepeat = true;
           nativeAudio.pause();
@@ -422,8 +455,7 @@ function setupAudioListeners() {
           clearTimeout(player.autoPauseTimeout);
           player.autoPauseTimeout = setTimeout(() => {
             player.isPausedForRepeat = false;
-            nativeAudio.play();
-            updatePlayPauseUI(true);
+            playAudio();
           }, state.settings.autoPauseSec * 1000);
         }
       }
@@ -432,13 +464,14 @@ function setupAudioListeners() {
 
   nativeAudio.addEventListener('play', () => updatePlayPauseUI(true));
   nativeAudio.addEventListener('pause', () => updatePlayPauseUI(false));
+  window.addEventListener('pagehide', rememberPlayback);
   nativeAudio.addEventListener('ended', () => {
     updatePlayPauseUI(false);
     if (player.loopMode === 'single' && player.currentSentenceIndex !== -1) {
       const lesson = state.lessons.find(l => l.id === player.currentLessonId);
       if (lesson && lesson.sentences[player.currentSentenceIndex]) {
         nativeAudio.currentTime = lesson.sentences[player.currentSentenceIndex].startTime;
-        nativeAudio.play();
+        playAudio();
       }
     }
   });
@@ -494,7 +527,7 @@ function updateDictationStep() {
   const sent = lesson.sentences[player.dictationIndex];
   if (sent && nativeAudio) {
     nativeAudio.currentTime = sent.startTime;
-    nativeAudio.play();
+    playAudio();
   }
 }
 
@@ -539,6 +572,10 @@ export function initListening(openWordInspector) {
   setupAudioListeners();
   state.addEventListener('vocabchange', updateListeningHighlights);
   document.getElementById('btnNewLesson')?.addEventListener('click', () => openLessonModal());
+  document.getElementById('btnContinueListening').addEventListener('click', () => {
+    const position = state.listeningPosition;
+    if (position) openListener(position.lessonId, { resumeAt: position.time, autoplay: true });
+  });
   document.getElementById('lessonSearchInput')?.addEventListener('input', renderLessonList);
   document.querySelectorAll('#lessonFilterPills .pill').forEach(pill => {
     pill.addEventListener('click', () => {
@@ -612,7 +649,7 @@ export function initListening(openWordInspector) {
       const lesson = state.lessons.find(l => l.id === player.currentLessonId);
       if (lesson && lesson.sentences[sIdx] && nativeAudio) {
         nativeAudio.currentTime = lesson.sentences[sIdx].startTime;
-        nativeAudio.play();
+        playAudio();
         highlightActiveSentence(sIdx);
       }
       return;
@@ -623,7 +660,7 @@ export function initListening(openWordInspector) {
       const time = parseFloat(e.target.closest('.sentence-ts').dataset.time);
       if (!isNaN(time) && nativeAudio) {
         nativeAudio.currentTime = time;
-        nativeAudio.play();
+        playAudio();
       }
     }
   });
@@ -632,7 +669,7 @@ export function initListening(openWordInspector) {
   document.getElementById('btnPlayPause')?.addEventListener('click', () => {
     if (!nativeAudio) return;
     if (nativeAudio.paused) {
-      nativeAudio.play().catch(() => {});
+      playAudio();
     } else {
       nativeAudio.pause();
     }
@@ -693,7 +730,7 @@ export function initListening(openWordInspector) {
     const lesson = state.lessons.find(l => l.id === player.currentLessonId);
     if (lesson && lesson.sentences[player.dictationIndex] && nativeAudio) {
       nativeAudio.currentTime = lesson.sentences[player.dictationIndex].startTime;
-      nativeAudio.play();
+      playAudio();
     }
   });
   document.getElementById('btnDictationCheck')?.addEventListener('click', checkDictation);

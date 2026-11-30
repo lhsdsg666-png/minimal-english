@@ -398,10 +398,11 @@ export function showSimilarWord(word) {
   generateSimilarWords(word, scope);
 }
 
-export function showSimilarGroup(id) {
-  const group = state.similarHistory.find(item => item.id === id) || DEFAULT_SIMILAR_PRESETS.find(item => item.id === id);
-  if (group) renderSimilarGroup(group);
+export function findSimilarGroup(id) {
+  return state.similarHistory.find(item => item.id === id) || DEFAULT_SIMILAR_PRESETS.find(item => item.id === id);
 }
+
+export { renderSimilarGroup as showSimilarGroup };
 
 export function initSimilarWords() {
   // --- Similar Words Tab Events ---
