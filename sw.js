@@ -1,9 +1,14 @@
-const CACHE_NAME = 'minimal-english-v6';
+const CACHE_NAME = 'minimal-english-v7';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './src/audio-storage.js',
+  './src/deepseek.js',
+  './src/dictionary.js',
+  './src/seed.js',
+  './src/storage.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
