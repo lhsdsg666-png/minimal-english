@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minimal-english-v5';
+const CACHE_NAME = 'minimal-english-v6';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -24,7 +24,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (/^minimal-english-v\d+$/.test(key) && key !== CACHE_NAME) {
             return caches.delete(key);
           }
         })

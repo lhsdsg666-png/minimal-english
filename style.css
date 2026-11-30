@@ -362,6 +362,24 @@ input, button, textarea, select {
   gap: 10px;
 }
 
+.article-toolbar {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 8px;
+}
+.article-toolbar .search-input {
+  flex: 1;
+  min-width: 0;
+}
+.story-launch {
+  flex-shrink: 0;
+  background: var(--accent-light);
+  border-color: transparent;
+  border-radius: var(--radius-md);
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .search-input {
   width: 100%;
   height: 42px;
@@ -834,6 +852,7 @@ input, button, textarea, select {
 
 .reader-meta-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   font-size: 12px;
   color: var(--text-muted);
@@ -893,6 +912,57 @@ input, button, textarea, select {
 }
 .reader-content.show-translation .para-trans {
   display: block;
+  margin-bottom: 1.6em;
+}
+
+.reader-story-scope {
+  color: var(--accent);
+  font-weight: 700;
+}
+.word-token[data-story-role="target"] {
+  background: var(--highlight-word-bg);
+  color: var(--highlight-word-text);
+  font-weight: 700;
+}
+.word-token[data-story-role="extra"]:not(.unknown-highlight) {
+  text-decoration: underline dotted var(--accent);
+  text-underline-offset: 0.2em;
+}
+.story-review {
+  padding: 16px;
+  margin: 0 0 24px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+.story-review h2 {
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.story-review details {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.story-review details:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.story-review summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.story-review summary span {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.story-review details p {
+  font-size: 14px;
+  margin-top: 5px;
+  color: var(--text-secondary);
 }
 
 /* ==================== FULLSCREEN IMMERSIVE LISTENER VIEW ==================== */
@@ -1531,6 +1601,53 @@ input, button, textarea, select {
   justify-content: flex-end;
   gap: 10px;
   border-top: 1px solid var(--border-color);
+}
+
+.story-dialog {
+  width: min(540px, calc(100% - 32px));
+  max-height: 88vh;
+  max-height: 88dvh;
+  margin: auto;
+  color: var(--text-primary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+.story-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+}
+.story-form {
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+  max-height: 88dvh;
+}
+.story-form .modal-header,
+.story-form .modal-footer {
+  flex-shrink: 0;
+}
+.story-form .form-input,
+.story-form .form-textarea {
+  font-size: 16px;
+}
+.story-form .story-words-input {
+  min-height: 85px;
+}
+.story-form [hidden] {
+  display: none;
+}
+.story-help {
+  color: var(--text-secondary);
+  font-size: 13px;
+  margin-top: 5px;
+}
+.story-status {
+  color: var(--accent);
+  font-size: 13px;
+}
+.story-status:empty {
+  margin-top: -14px;
 }
 
 .form-group {

@@ -217,6 +217,8 @@ const DEFAULT_SETTINGS = {
   rewindStep: 5
 };
 
+const DEEPSEEK_CHAT_OPTIONS = { model: 'deepseek-flash', thinking: { type: 'disabled' } };
+
 // ==================== 2.1 SIMILAR WORDS PRESET REPO (形近词真题库) ====================
 const DEFAULT_SIMILAR_PRESETS = [
   {
@@ -926,7 +928,7 @@ async function fetchDeepSeekDefinition(word, sentence, apiKey) {
       'Authorization': `Bearer ${apiKey.trim()}`
     },
     body: JSON.stringify({
-      model: 'deepseek-chat',
+      ...DEEPSEEK_CHAT_OPTIONS,
       temperature: 0.1,
       response_format: { type: 'json_object' },
       messages: [
@@ -1162,6 +1164,7 @@ function renderArticleList() {
           <span class="badge-tag">${totalWords} 词</span>
         </div>
         <div class="article-card-meta">
+          ${art.story ? `<span class="reader-story-scope">🍉 ${escapeHtml(art.story.scope)}</span><span>•</span>` : ''}
           <span>${unknownCount} 个生词标记</span>
           <span>•</span>
           <span>${art.createdAt ? new Date(art.createdAt).toLocaleDateString() : '近期'}</span>
@@ -1183,6 +1186,8 @@ function openReader(articleId) {
   const wordsEl = document.getElementById('readerArticleWords');
   const savedWordsEl = document.getElementById('readerArticleSavedWords');
   const contentArea = document.getElementById('readerContentArea');
+  const storyWords = getArticleStoryWords(article);
+  renderStoryReview(article.story?.scope, storyWords);
 
   titleEl.textContent = article.title;
   headerTitleEl.textContent = article.title;
@@ -1206,19 +1211,22 @@ function openReader(articleId) {
   const transParagraphs = article.translation ? article.translation.split(/\n\s*\n/) : [];
 
   contentArea.innerHTML = paragraphs.map((para, pIdx) => {
-    const tokens = para.split(/([a-zA-Z]+(?:'[a-zA-Z]+)?)/g);
+    const tokens = para.split(storyWords.size ? STORY_WORD_SPLITTER : /([a-zA-Z]+(?:'[a-zA-Z]+)?)/g);
     const tokenHtml = tokens.map(token => {
-      if (/^[a-zA-Z]+(?:'[a-zA-Z]+)?$/.test(token)) {
-        const clean = token.toLowerCase();
+      const clean = storyWords.size ? normalizeStoryWord(token) : token.toLowerCase();
+      const isWord = storyWords.size ? STORY_WORD_PATTERN.test(clean) : /^[a-z]+(?:'[a-z]+)?$/.test(clean);
+      if (isWord) {
         const wordObj = state.getWord(clean);
         const isUnknown = wordObj && !wordObj.mastered;
-        return `<span class="word-token ${isUnknown ? 'unknown-highlight' : ''}" data-word="${escapeHtml(clean)}" data-para-idx="${pIdx}">${escapeHtml(token)}</span>`;
+        const storyWord = storyWords.get(clean);
+        const storyRole = storyWord ? ` data-story-role="${storyWord.target ? 'target' : 'extra'}"` : '';
+        return `<span class="word-token ${isUnknown ? 'unknown-highlight' : ''}" data-word="${escapeHtml(clean)}" data-para-idx="${pIdx}"${storyRole}>${escapeHtml(token)}</span>`;
       }
       return escapeHtml(token);
     }).join('');
 
     const trans = transParagraphs[pIdx] ? `<div class="para-trans">${escapeHtml(transParagraphs[pIdx])}</div>` : '';
-    return `<p class="reader-para" data-p-idx="${pIdx}">${tokenHtml}${trans}</p>`;
+    return `<p class="reader-para" data-p-idx="${pIdx}">${tokenHtml}</p>${trans}`;
   }).join('');
 
   container.classList.add('active');
@@ -1273,7 +1281,7 @@ async function toggleArticleTranslation() {
         'Authorization': `Bearer ${state.settings.deepseekKey.trim()}`
       },
       body: JSON.stringify({
-        model: 'deepseek-chat',
+        ...DEEPSEEK_CHAT_OPTIONS,
         temperature: 0.2,
         messages: [
           {
@@ -1314,6 +1322,7 @@ function openArticleModal(articleId = null) {
   const titleInput = document.getElementById('articleTitleInput');
   const contentInput = document.getElementById('articleContentInput');
   const modalTitle = document.getElementById('articleModalTitle');
+  const storyEditNote = document.getElementById('articleStoryEditNote');
 
   if (articleId) {
     const art = state.articles.find(a => a.id === articleId);
@@ -1321,11 +1330,13 @@ function openArticleModal(articleId = null) {
     modalTitle.textContent = '编辑英语文章';
     titleInput.value = art.title;
     contentInput.value = art.content;
+    storyEditNote.hidden = !art.story;
     modal.dataset.editId = articleId;
   } else {
     modalTitle.textContent = '存入新英语文章';
     titleInput.value = '';
     contentInput.value = '';
+    storyEditNote.hidden = true;
     delete modal.dataset.editId;
   }
 
@@ -1359,8 +1370,11 @@ function saveArticleFromModal() {
     const art = state.articles.find(a => a.id === editId);
     if (art) {
       art.title = title;
-      art.content = content;
-      art.translation = null; // Clear cached translation to trigger re-translation
+      if (art.content !== content) {
+        art.content = content;
+        art.translation = null;
+        delete art.story;
+      }
     }
   } else {
     const newArt = {
@@ -1381,6 +1395,232 @@ function saveArticleFromModal() {
   if (editId && state.currentArticleId === editId) {
     openReader(editId);
   }
+}
+
+// ==================== 7.1 VOCABULARY STORIES ====================
+const STORY_WORD_PATTERN = /^[a-z]+(?:['-][a-z]+)*$/;
+const STORY_WORD_SPLITTER = /([a-z0-9]+(?:['’‐‑-][a-z0-9]+)*)/gi;
+const MAX_STORY_TARGETS = 16;
+
+function normalizeStoryWord(word) {
+  return word.trim().toLowerCase().replace(/’/g, "'").replace(/[‐‑]/g, '-');
+}
+
+function getArticleStoryWords(article) {
+  const words = Array.isArray(article.story?.words) ? article.story.words : [];
+  return new Map(words.filter(item => typeof item?.word === 'string').map(item => [item.word, item]));
+}
+
+function renderStoryReview(scope, words) {
+  const scopeLabel = document.getElementById('readerStoryScope');
+  const review = document.getElementById('readerStoryReview');
+  scopeLabel.hidden = review.hidden = words.size === 0;
+  scopeLabel.textContent = words.size ? `🍉 ${scope}` : '';
+  review.innerHTML = words.size ? `
+    <h2>故事记忆卡</h2>
+    <p class="story-help">先回想故事里的意思，再点开核对。</p>
+    ${Array.from(words.values(), item => `
+      <details>
+        <summary><b lang="en">${escapeHtml(item.word)}</b> <span>${item.target ? '目标词' : '拓展词'}</span></summary>
+        <p><strong>${escapeHtml(item.meaning)}</strong></p>
+        <p>${escapeHtml(item.anchor)}</p>
+      </details>
+    `).join('')}
+  ` : '';
+}
+
+async function getStoryCandidates(scope, targets, signal) {
+  if (scope === '不限') return null;
+  const loadError = '词表加载失败，请刷新页面后重试。';
+  const response = await fetch(`wordlists/${encodeURIComponent(scope)}.txt`, { signal });
+  if (!response.ok) throw new Error(loadError);
+  const words = (await response.text()).split(/\s+/).filter(word =>
+    word.length >= 5 && STORY_WORD_PATTERN.test(word) && !targets.includes(word)
+  );
+  if (words.length < 5) throw new Error(loadError);
+
+  // Shuffle only the portion we send. A fresh sample keeps the stories varied.
+  const sampleSize = Math.min(words.length, 160);
+  for (let i = 0; i < sampleSize; i++) {
+    const j = i + Math.floor(Math.random() * (words.length - i));
+    [words[i], words[j]] = [words[j], words[i]];
+  }
+  return words.slice(0, sampleSize);
+}
+
+function parseStoryResult(raw, targets, candidates) {
+  const story = JSON.parse(raw || '');
+  const title = typeof story?.title === 'string' ? story.title.trim() : '';
+  const paragraphs = Array.isArray(story?.paragraphs) ? story.paragraphs : [];
+  const words = Array.isArray(story?.words) ? story.words : [];
+  const validParagraph = paragraph => typeof paragraph?.en === 'string' && /[a-z]/i.test(paragraph.en)
+    && !/\p{Script=Han}/u.test(paragraph.en)
+    && typeof paragraph?.zh === 'string' && /\p{Script=Han}/u.test(paragraph.zh);
+  if (!title || paragraphs.length < 2 || !paragraphs.every(validParagraph)) {
+    throw new Error('请返回标题和至少两段一一对应的中英文段落。');
+  }
+
+  const content = paragraphs.map(({ en }) => en.replace(/\s+/g, ' ').trim()).join('\n\n');
+  const translation = paragraphs.map(({ zh }) => zh.replace(/\s+/g, ' ').trim()).join('\n\n');
+  const bodyWords = new Set((content.match(STORY_WORD_SPLITTER) || []).map(normalizeStoryWord));
+  const missing = targets.filter(word => !bodyWords.has(word));
+  if (missing.length) throw new Error(`这些目标词必须以原拼写出现在英文正文里：${missing.join(', ')}。`);
+
+  const cards = new Map();
+  for (const item of words) {
+    const word = typeof item?.word === 'string' ? normalizeStoryWord(item.word) : '';
+    const meaning = typeof item?.meaning === 'string' ? item.meaning.trim() : '';
+    const anchor = typeof item?.anchor === 'string' ? item.anchor.trim() : '';
+    const target = targets.includes(word);
+    if (STORY_WORD_PATTERN.test(word) && bodyWords.has(word) && meaning && anchor
+      && (target || !candidates || candidates.includes(word))) {
+      cards.set(word, { word, meaning, anchor, target });
+    }
+  }
+  const extras = Array.from(cards.values()).filter(item => !item.target);
+  if (!targets.every(word => cards.has(word)) || extras.length < 3 || extras.length > 5) {
+    throw new Error('请为每个目标词和 3–5 个出现在正文的合规拓展词提供释义及记忆线索。');
+  }
+  return { title, content, translation, words: [...targets.map(word => cards.get(word)), ...extras] };
+}
+
+async function generateVocabularyStory(targets, scope, apiKey, signal, onRetry) {
+  const candidates = await getStoryCandidates(scope, targets, signal);
+  const system = `你为中文母语的英语学习者写让人想转发的虚构爆料故事。开头就抛出一个大瓜，中段让角色的选择带出词义，结尾的反转重新解释之前的线索。用虚构人物和地点。可以写群聊翻车、身份互换、聚会揭穿秘密等离谱但自洽的剧情。
+使用自然口语和这个范围的常见英语，正文约 ${targets.length > 10 ? '180–260' : '120–180'} 个词，分成 3–5 段。每个目标词都必须保留原拼写（可以改变大小写），作为完整的英文词自然出现在正文至少一次。根据故事需要，选 3–5 个不同的拓展词，词形同样要完整出现在正文里。${candidates ? '所有拓展词从用户消息的候选词表中挑选。' : '挑选剧情相关、值得记忆的常用词。'}
+每段英文配对应中文，所有学习词（目标词和拓展词）都提供剧情中的精准中文义，以及一句把词义钉在具体情节或画面上的中文记忆线索。标题用中文，有悬念。
+仅输出合法 JSON。不要在字段里添加 Markdown。结构为 {"title":"中文故事标题","paragraphs":[{"en":"英文段落","zh":"对应中文段落"}],"words":[{"word":"词","meaning":"该词在故事里的中文义","anchor":"结合剧情的一句中文记忆线索"}]}。`;
+  const messages = [
+    { role: 'system', content: system },
+    { role: 'user', content: JSON.stringify({ 词汇范围: scope, 目标词: targets, 候选拓展词: candidates }) }
+  ];
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const response = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        ...DEEPSEEK_CHAT_OPTIONS,
+        max_tokens: 4096,
+        response_format: { type: 'json_object' },
+        messages
+      }),
+      signal
+    });
+    if (!response.ok) {
+      const errors = {
+        401: 'DeepSeek API Key 无效，请在设置中检查。',
+        402: 'DeepSeek 账户余额不足。',
+        429: '请求太多，请稍等一下再试。'
+      };
+      throw new Error(errors[response.status] || `DeepSeek 返回错误（HTTP ${response.status}），请重试。`);
+    }
+    const responseData = await response.json();
+    try {
+      return parseStoryResult(responseData.choices?.[0]?.message?.content, targets, candidates);
+    } catch (error) {
+      if (attempt === 1) throw new Error('这次故事没有覆盖全部目标词或词汇范围，请重新生成。');
+      const correction = error instanceof SyntaxError ? '返回完整且合法的 JSON 对象。' : error.message;
+      messages.push({ role: 'user', content: `请重写一篇完整故事并修正这个问题：${correction}` });
+      onRetry();
+    }
+  }
+}
+
+function initializeStoryGenerator() {
+  const dialog = document.getElementById('storyDialog');
+  const form = document.getElementById('storyForm');
+  const input = document.getElementById('storyWords');
+  const scopeInput = document.getElementById('storyScope');
+  const status = document.getElementById('storyStatus');
+  const submit = document.getElementById('btnGenerateStory');
+  const settings = document.getElementById('btnStorySettings');
+  let pending = null;
+
+  document.getElementById('btnOpenStory').addEventListener('click', () => {
+    const hasKey = Boolean((state.settings.deepseekKey || '').trim());
+    input.removeAttribute('aria-invalid');
+    status.textContent = hasKey ? '' : '请先在设置中保存 DeepSeek API Key。';
+    settings.hidden = hasKey;
+    submit.disabled = !hasKey;
+    dialog.showModal();
+  });
+
+  document.getElementById('btnCloseStory').addEventListener('click', () => dialog.close());
+  settings.addEventListener('click', () => {
+    dialog.close();
+    switchTab('viewSettings');
+    document.getElementById('inputDeepseekKey').focus();
+  });
+  dialog.addEventListener('close', () => {
+    pending?.abort();
+    pending = null;
+    input.disabled = scopeInput.disabled = false;
+    submit.textContent = '生成并阅读';
+  });
+  input.addEventListener('input', () => {
+    if (!input.hasAttribute('aria-invalid')) return;
+    input.removeAttribute('aria-invalid');
+    status.textContent = '';
+  });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    const apiKey = (state.settings.deepseekKey || '').trim();
+    if (pending || !apiKey) return;
+
+    const targets = [...new Set(input.value.split(/[\s,，、;；]+/).filter(Boolean).map(normalizeStoryWord))];
+    const invalid = targets.find(word => !STORY_WORD_PATTERN.test(word));
+    if (invalid || !targets.length || targets.length > MAX_STORY_TARGETS) {
+      status.textContent = invalid ? `「${invalid}」不是有效的英文单词。` : `请输入 1–${MAX_STORY_TARGETS} 个英文单词。`;
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
+      return;
+    }
+
+    const scope = scopeInput.value;
+    const request = new AbortController();
+    const timer = setTimeout(() => request.abort('timeout'), 60000);
+    pending = request;
+    input.disabled = scopeInput.disabled = submit.disabled = true;
+    submit.textContent = '生成中…';
+    status.textContent = '正在编故事并检查单词覆盖情况…';
+
+    try {
+      const result = await generateVocabularyStory(targets, scope, apiKey, request.signal, () => {
+        if (pending === request && dialog.open) status.textContent = '正在补齐词汇并重写故事…';
+      });
+      if (pending !== request || request.signal.aborted || !dialog.open) return;
+      const { words, ...article } = result;
+      article.id = 'story_' + Date.now();
+      article.createdAt = new Date().toISOString();
+      article.story = { scope, words };
+      state.articles.unshift(article);
+      try {
+        state.saveArticles();
+      } catch (error) {
+        state.articles.shift();
+        throw new Error('手机本地存储写入失败，故事暂未保存。');
+      }
+      document.getElementById('articleSearchInput').value = '';
+      dialog.close();
+      switchTab('viewArticles');
+      openReader(article.id);
+      showToast('故事已保存到「我的文章」');
+    } catch (error) {
+      if (pending !== request || !dialog.open) return;
+      status.textContent = request.signal.reason === 'timeout' ? '生成时间过长，请重试。'
+        : error instanceof TypeError ? '网络连接失败，请联网后重试。'
+        : error.message;
+    } finally {
+      clearTimeout(timer);
+      if (pending === request) {
+        pending = null;
+        input.disabled = scopeInput.disabled = submit.disabled = false;
+        submit.textContent = '生成并阅读';
+      }
+    }
+  });
 }
 
 // ==================== 8. LESSON MANAGEMENT & LISTENER VIEW ====================
@@ -2380,7 +2620,7 @@ async function generateSimilarWords(rawInput, scope = 'CET-4', options = {}) {
         'Authorization': `Bearer ${state.settings.deepseekKey.trim()}`
       },
       body: JSON.stringify({
-        model: 'deepseek-chat',
+        ...DEEPSEEK_CHAT_OPTIONS,
         temperature: 0.3,
         response_format: { type: 'json_object' },
         messages: [
@@ -2494,6 +2734,7 @@ function switchTab(tabId) {
 document.addEventListener('DOMContentLoaded', () => {
   applySettings();
   setupAudioListeners();
+  initializeStoryGenerator();
 
   // Initial renders
   renderArticleList();
@@ -2992,7 +3233,7 @@ document.addEventListener('DOMContentLoaded', () => {
           'Authorization': `Bearer ${key}`
         },
         body: JSON.stringify({
-          model: 'deepseek-chat',
+          ...DEEPSEEK_CHAT_OPTIONS,
           max_tokens: 5,
           messages: [{ role: 'user', content: 'hi' }]
         })
@@ -3003,7 +3244,7 @@ document.addEventListener('DOMContentLoaded', () => {
         state.saveSettings();
         applySettings();
         testEl.style.color = 'var(--success)';
-        testEl.textContent = '✓ 连接成功！DeepSeek AI 语境查词与全文翻译已激活。';
+        testEl.textContent = '✓ 连接成功！可以使用吃瓜背词和其他 AI 功能。';
         showToast('DeepSeek 连接成功并已保存！');
       } else {
         const err = await res.json().catch(() => ({}));

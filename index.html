@@ -74,8 +74,9 @@
         <span class="section-count" id="articleTotalCount">0 篇</span>
       </div>
 
-      <div class="library-toolbar">
-        <input type="text" class="search-input" id="articleSearchInput" placeholder="🔍 搜索文章标题或正文...">
+      <div class="library-toolbar article-toolbar">
+        <input type="search" class="search-input" id="articleSearchInput" aria-label="搜索文章" placeholder="🔍 搜索文章">
+        <button type="button" class="btn-secondary story-launch" id="btnOpenStory" aria-haspopup="dialog">🍉 吃瓜背词</button>
       </div>
 
       <div class="article-list" id="articleListContainer">
@@ -262,12 +263,12 @@
       <div class="settings-box">
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <label class="form-label" style="margin:0; display:flex; align-items:center; gap:6px;">
-            <span>🤖 DeepSeek AI 语境查词与全文翻译</span>
+            <span>🤖 DeepSeek AI</span>
             <span class="brand-badge" id="deepseekStatusTag">未开启</span>
           </label>
         </div>
         <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.5; margin: 8px 0 10px 0;">
-          结合文章或听力上下文给出 100% 精准地道释义与全文对照翻译。API Key 仅保存在你的手机本地，不经过任何第三方服务器。
+          用于语境查词、全文翻译、形近词辨析和吃瓜背词。API Key 保存在本机，AI 请求直接发送给 DeepSeek。
         </p>
         <div style="display: flex; gap: 8px; margin-bottom: 8px;">
           <input type="password" class="form-input" id="inputDeepseekKey" placeholder="在此粘贴你的 DeepSeek API Key (sk-...)" style="flex:1; font-family:monospace; font-size:12.5px;">
@@ -418,11 +419,13 @@
         <span id="readerArticleWords">0 词</span>
         <span>•</span>
         <span id="readerArticleSavedWords">0 个生词已标记</span>
+        <span class="reader-story-scope" id="readerStoryScope" hidden></span>
       </div>
 
       <div class="reader-content" id="readerContentArea">
         <!-- Interactive tokenized paragraphs rendered here -->
       </div>
+      <section class="story-review" id="readerStoryReview" aria-label="故事记忆卡" hidden></section>
     </div>
   </div>
 
@@ -640,6 +643,7 @@
             <span style="font-size:12px; color:var(--text-muted);" id="modalWordCount">0 词</span>
           </div>
           <textarea class="form-textarea" id="articleContentInput" placeholder="在此处直接粘贴或输入你的英文文章..."></textarea>
+          <p class="story-help" id="articleStoryEditNote" hidden>修改英文正文会清除已有的双语对照和故事记忆卡。</p>
         </div>
       </div>
       <div class="modal-footer">
@@ -648,6 +652,40 @@
       </div>
     </div>
   </div>
+
+  <dialog class="story-dialog" id="storyDialog" aria-labelledby="storyDialogTitle">
+    <form class="story-form" id="storyForm">
+      <div class="modal-header">
+        <h3 class="modal-title" id="storyDialogTitle">🍉 吃瓜背词</h3>
+        <button type="button" class="btn-icon" id="btnCloseStory" aria-label="关闭吃瓜背词">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="storyWords">想记的单词</label>
+          <textarea class="form-textarea story-words-input" id="storyWords" rows="3" maxlength="650" autocapitalize="off" spellcheck="false" placeholder="例如 suspect, evidence, betray" aria-describedby="storyWordsHelp" autofocus></textarea>
+          <p class="story-help" id="storyWordsHelp">输入 1–16 个英文单词，用空格、逗号或换行分开。</p>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="storyScope">词汇范围</label>
+          <select class="form-input" id="storyScope">
+            <option value="四级">四级 (CET-4)</option>
+            <option value="六级">六级 (CET-6)</option>
+            <option value="考研">考研英语</option>
+            <option value="高中">高中 / 高考</option>
+            <option value="雅思">雅思 (IELTS)</option>
+            <option value="托福">托福 (TOEFL)</option>
+            <option value="不限">自由 / 不限</option>
+          </select>
+        </div>
+        <p class="story-help">把你的词和范围内的词写进一个虚构的反转故事，自动保存到「我的文章」。</p>
+        <p class="story-status" id="storyStatus" role="status"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" id="btnStorySettings" hidden>前往设置</button>
+        <button type="submit" class="btn-primary" id="btnGenerateStory">生成并阅读</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- ==================== MODAL: ADD / EDIT LISTENING LESSON ==================== -->
   <div class="modal-backdrop" id="modalEditLesson">
