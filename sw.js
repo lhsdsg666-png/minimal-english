@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minimal-english-v7';
+const CACHE_NAME = 'minimal-english-v8';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -7,8 +7,16 @@ const ASSETS_TO_CACHE = [
   './src/audio-storage.js',
   './src/deepseek.js',
   './src/dictionary.js',
+  './src/listening.js',
+  './src/reading.js',
   './src/seed.js',
+  './src/settings.js',
+  './src/similar-words.js',
   './src/storage.js',
+  './src/story.js',
+  './src/ui.js',
+  './src/vocabulary.js',
+  './src/word-inspector.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',

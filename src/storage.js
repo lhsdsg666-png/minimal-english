@@ -9,24 +9,7 @@ class AppState extends EventTarget {
     this.settings = this.loadSettings();
     this.cache = this.loadStorage('minimal_word_cache', {});
     this.similarHistory = this.loadStorage('minimal_similar_history', DEFAULT_SIMILAR_PRESETS.slice(0, 4));
-    this.currentSimilarGroup = DEFAULT_SIMILAR_PRESETS[0];
 
-    // Runtime state
-    this.currentTab = 'viewArticles';
-    this.currentArticleId = null;
-    this.currentLessonId = null;
-    this.activeInspectorWord = null;
-    this.showArticleTranslation = false;
-    this.showLessonTranslation = false;
-    this.isBlindMode = false;
-    this.loopMode = 'single'; // 'sequential', 'single', 'ab'
-    this.playbackRate = 1.0;
-    this.abRange = { a: null, b: null };
-    this.currentSentenceIndex = -1;
-    this.dictationIndex = 0;
-    this.activeAudioUrl = null;
-    this.autoPauseTimeout = null;
-    this.isPausedForRepeat = false;
   }
 
   loadStorage(key, fallback) {
@@ -136,10 +119,12 @@ class AppState extends EventTarget {
 
   saveArticles() {
     localStorage.setItem('minimal_articles', JSON.stringify(this.articles));
+    this.dispatchEvent(new Event('articleschange'));
   }
 
   saveLessons() {
     localStorage.setItem('minimal_listener_lessons', JSON.stringify(this.lessons));
+    this.dispatchEvent(new Event('lessonschange'));
   }
 
   saveVocab() {
