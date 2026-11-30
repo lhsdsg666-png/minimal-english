@@ -1031,6 +1031,11 @@ button.vocab-source-tag:hover {
   margin-top: 5px;
   color: var(--text-secondary);
 }
+.story-review details .story-tip {
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.65;
+}
 
 /* ==================== FULLSCREEN IMMERSIVE LISTENER VIEW ==================== */
 .listener-container {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minimal-english-v9';
+const CACHE_NAME = 'minimal-english-v10';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

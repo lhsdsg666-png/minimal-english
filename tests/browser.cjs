@@ -30,6 +30,7 @@ async function run(browser) {
   const fixture = { articles, lessons, vocab, similarHistory: [similar], settings: { theme: 'light', deepseekKey: 'sk-fixture-only' } };
   let finishTranslation;
   let finishLookup;
+  let storyRequests = 0;
   await page.addInitScript(fixture => {
     if (localStorage.getItem('test-fixture-installed')) return;
     for (const [key, value] of Object.entries({
@@ -58,13 +59,16 @@ async function run(browser) {
         { en: 'I suspect the message exposed a public record.', zh: '我怀疑那条消息曝光了一份公开记录。' }
       ],
       words: ['evidence', 'suspect', 'reveal', ...JSON.parse(payload.messages[1].content).候选拓展词.slice(0, 3)].map(word => ({
-        word, meaning: '故事里的词义', anchor: '剧情线索'
+        word, meaning: '故事里的词义', anchor: '剧情线索',
+        tip: word === 'reveal' ? '想象掀开遮盖布，真相露出来。揭露秘密就用 reveal a secret。' : '先在脑中过一遍画面，再自己造个短句。'
       }))
     }) : text.includes('形近词') ? JSON.stringify(similar) : JSON.stringify({
       phonetic: `/${lookup || 'test'}/`, contextMeaning: '语境释义', generalTranslation: '释义', definitions: []
     });
     if (text.includes('虚构爆料故事')) {
       const result = JSON.parse(content);
+      storyRequests++;
+      if (!baseline && storyRequests === 1) delete result.words[2].tip;
       result.paragraphs[1].en += ' The note said ' + result.words.slice(3).map(card => card.word).join(', ') + '.';
       return respond(JSON.stringify(result));
     }
@@ -141,6 +145,20 @@ async function run(browser) {
   await page.locator('#readerContainer.active').waitFor();
   assert.equal(await readTitle(), '谁偷换了演讲稿');
   assert.equal(await page.locator('[data-story-role="target"]').count(), 3);
+  if (!baseline) {
+    assert.equal(storyRequests, 2);
+    const review = page.locator('#readerStoryReview');
+    assert.equal(await review.getByRole('heading').textContent(), '中文记忆小技巧');
+    assert(await review.getByText(/揭露秘密就用 reveal a secret/).isVisible());
+    assert.equal(await review.locator('details[open]').count(), 3);
+    const extra = review.locator('details').nth(3);
+    assert(!(await extra.locator('.story-tip').isVisible()));
+    await extra.locator('summary').click();
+    assert(await extra.locator('.story-tip').isVisible());
+    assert(await page.locator('#readerContentArea + #readerStoryReview').isVisible());
+    assert(await page.evaluate(() =>
+      JSON.parse(localStorage.minimal_articles)[0].story.words.every(word => Boolean(word.tip))));
+  }
   await page.locator('[data-word="reveal"].word-token').click();
   await page.getByText('语境释义', { exact: true }).last().waitFor();
   await page.locator('#btnToggleSaveWord').click();
@@ -148,6 +166,7 @@ async function run(browser) {
   await tab('viewVocab').click();
   await page.locator('.vocab-card[data-word="reveal"] .vocab-source-tag').click();
   assert.equal(await readTitle(), '谁偷换了演讲稿');
+  if (!baseline) assert(await page.locator('#readerStoryReview').getByText(/揭露秘密就用 reveal a secret/).isVisible());
   await page.locator('#btnReaderBack').click();
   if (!baseline) {
     await page.locator('.vocab-card[data-word="adopt"] .vocab-source-tag').click();

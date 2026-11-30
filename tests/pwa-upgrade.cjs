@@ -7,6 +7,7 @@ const { chromium, devices } = require('playwright-core');
 const prefix = '/minimal-english/';
 const project = resolve(__dirname, '..');
 const oldVersion = process.env.BASELINE_DIR;
+const oldCache = process.env.BASELINE_CACHE || 'minimal-english-v6';
 if (!oldVersion) throw new Error('Set BASELINE_DIR to the extracted 78b06a7 checkout.');
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -73,8 +74,8 @@ async function run() {
     page.on('pageerror', error => errors.push(error.message));
     const url = `http://127.0.0.1:${server.address().port}${prefix}`;
     await page.goto(url);
-    await page.waitForFunction(async () =>
-      navigator.serviceWorker.controller && (await caches.keys()).includes('minimal-english-v6'));
+    await page.waitForFunction(async cache =>
+      navigator.serviceWorker.controller && (await caches.keys()).includes(cache), oldCache);
     await seed(page);
     await page.reload();
     assert(await page.getByText('升级前保存的吃瓜故事', { exact: true }).isVisible());
@@ -87,10 +88,10 @@ async function run() {
       await registration.update();
       await activated;
     });
-    await page.waitForFunction(async () => {
+    await page.waitForFunction(async cache => {
       const names = await caches.keys();
-      return names.includes('minimal-english-v9') && !names.includes('minimal-english-v6');
-    });
+      return names.includes('minimal-english-v10') && !names.includes(cache);
+    }, oldCache);
     assert(await page.evaluate(async () => (await caches.keys()).includes('other-app-cache')));
 
     await context.setOffline(true);
@@ -98,6 +99,8 @@ async function run() {
     assert.equal(await page.locator('.nav-item').count(), 3);
     await page.getByText('升级前保存的吃瓜故事', { exact: true }).click();
     assert(await page.locator('[data-story-role="target"][data-word="reveal"]').isVisible());
+    await page.locator('#readerStoryReview summary').click();
+    assert(await page.locator('#readerStoryReview').getByText('公开证据', { exact: true }).isVisible());
     await page.locator('#btnToggleTranslate').click();
     assert(await page.getByText('我们揭露了证据。', { exact: true }).isVisible());
     await page.locator('#btnReaderBack').click();
